@@ -10,8 +10,8 @@ interface TtsSettingsStore {
 }
 
 /**
- * Two keys in SharedPreferences, no database: the engine and the voice are stored
- * separately because voice ids only mean something to the engine that offered them.
+ * Three keys in SharedPreferences, no database: the engine, voice, and language are
+ * stored separately because voice ids only mean something to the engine that offered them.
  */
 class SharedPreferencesTtsSettingsStore(context: Context) : TtsSettingsStore {
     private val preferences = context.applicationContext
@@ -21,6 +21,7 @@ class SharedPreferencesTtsSettingsStore(context: Context) : TtsSettingsStore {
         return TtsSelection(
             engineComponent = TtsCatalog.normalizeStoredValue(preferences.getString(KEY_ENGINE, null)),
             voiceId = TtsCatalog.normalizeStoredValue(preferences.getString(KEY_VOICE, null)),
+            language = preferences.getString(KEY_LANGUAGE, null)?.takeIf { it.isNotBlank() } ?: "ar",
         )
     }
 
@@ -29,6 +30,7 @@ class SharedPreferencesTtsSettingsStore(context: Context) : TtsSettingsStore {
         preferences.edit()
             .putString(KEY_ENGINE, selection.engineComponent)
             .putString(KEY_VOICE, selection.voiceId)
+            .putString(KEY_LANGUAGE, selection.language)
             .apply()
     }
 
@@ -36,5 +38,6 @@ class SharedPreferencesTtsSettingsStore(context: Context) : TtsSettingsStore {
         const val PREFERENCES_NAME = "be-my-lens-tts"
         const val KEY_ENGINE = "tts_engine_component"
         const val KEY_VOICE = "tts_voice_id"
+        const val KEY_LANGUAGE = "tts_language"
     }
 }

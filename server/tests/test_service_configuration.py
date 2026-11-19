@@ -4,6 +4,7 @@ import importlib.util
 import logging
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -51,7 +52,7 @@ LOADED_PROMPTS = [
 ]
 
 
-def test_service_uses_the_arabic_prompts(load_service):
+def test_service_uses_the_arabic_prompts_by_default(load_service):
     service = load_service()
 
     for constant, file_name in LOADED_PROMPTS:
@@ -60,12 +61,60 @@ def test_service_uses_the_arabic_prompts(load_service):
 
 
 @pytest.mark.parametrize("stale_value", ["en", "xx"])
-def test_stale_prompt_locale_setting_cannot_switch_language(load_service, stale_value):
+def test_stale_prompt_locale_setting_cannot_switch_language_without_flag(load_service, stale_value):
     # Production .env files still carry PROMPT_LOCALE from when it was a setting.
+    # Without ENABLE_ENGLISH=true, the locale is ignored and Arabic is used.
     service = load_service(PROMPT_LOCALE=stale_value)
 
     for constant, file_name in LOADED_PROMPTS:
         assert getattr(service, constant) == read_prompt("ar", file_name)
+
+
+def test_english_prompts_are_used_when_enabled(load_service):
+    # When ENABLE_ENGLISH=true and PROMPT_LOCALE=en, English prompts are loaded.
+    service = load_service(ENABLE_ENGLISH="true", PROMPT_LOCALE="en")
+
+    for constant, file_name in LOADED_PROMPTS:
+        assert read_prompt("en", file_name), f"prompts/en/{file_name} is empty"
+        assert getattr(service, constant) == read_prompt("en", file_name)
+
+
+def test_english_prompts_not_used_when_flag_false(load_service):
+    # ENABLE_ENGLISH=false overrides PROMPT_LOCALE=en
+    service = load_service(ENABLE_ENGLISH="false", PROMPT_LOCALE="en")
+
+    for constant, file_name in LOADED_PROMPTS:
+        assert getattr(service, constant) == read_prompt("ar", file_name)
+
+
+def test_invalid_locale_falls_back_to_arabic(load_service):
+    # Invalid locale with ENABLE_ENGLISH=true falls back to Arabic
+    service = load_service(ENABLE_ENGLISH="true", PROMPT_LOCALE="xx")
+
+    for constant, file_name in LOADED_PROMPTS:
+        assert getattr(service, constant) == read_prompt("ar", file_name)
+
+
+def test_english_error_messages_when_enabled(load_service, fake_openai):
+    # With ENABLE_ENGLISH=true, error details should be in English
+    service = load_service(ENABLE_ENGLISH="true", PROMPT_LOCALE="en", OPENAI_API_KEY="sk-test")
+    fake_openai.will_raise(httpx.TimeoutException("timeout"))
+
+    response = TestClient(service.app).post("/describe", files=upload())
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == "The AI service timed out. Please try again."
+
+
+def test_arabic_error_messages_by_default(load_service, fake_openai):
+    # Without ENABLE_ENGLISH, error details should be in Arabic
+    service = load_service(OPENAI_API_KEY="sk-test")
+    fake_openai.will_raise(httpx.TimeoutException("timeout"))
+
+    response = TestClient(service.app).post("/describe", files=upload())
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == "انتهت مهلة انتظار رد خدمة الذكاء الاصطناعي. حاول مرة أخرى."
 
 
 def test_configured_model_and_key_are_used_for_model_calls(load_service, fake_openai):

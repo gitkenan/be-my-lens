@@ -42,9 +42,9 @@ import io.bemylens.app.R
 import java.util.Locale
 
 /**
- * Lets the user pick the installed TTS engine and one of its Arabic voices, then hear the
- * result. Options are plain `selectable` radio rows, so Jieshuo and TalkBack announce the
- * label and the selected state on their own without custom announcements.
+ * Lets the user pick the installed TTS engine and one of its voices for the current
+ * language, then hear the result. Options are plain `selectable` radio rows, so Jieshuo
+ * and TalkBack announce the label and the selected state on their own without custom announcements.
  */
 @Composable
 fun TtsSettingsScreen(

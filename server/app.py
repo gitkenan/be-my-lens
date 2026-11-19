@@ -19,28 +19,46 @@ OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 OPENAI_RESPONSES_API_URL = "https://api.openai.com/v1/responses"
 OPENAI_CHAT_COMPLETIONS_API_URL = "https://api.openai.com/v1/chat/completions"
 
-# Language: Arabic only.
-# Be My Lens serves Arabic-speaking users only, so the backend always loads the Arabic
-# prompts in prompts/ar and there is deliberately no setting to change language. A
-# PROMPT_LOCALE entry left in an older .env is ignored. prompts/en is an unused English
-# reference kept only to make future expansion easier; prompts/README.md lists what
-# supporting another language would involve. The fixed questions and the error details
-# returned to clients below are Arabic for the same reason.
-PROMPT_LOCALE = "ar"
-PROMPTS_DIR = Path(__file__).parent / "prompts" / PROMPT_LOCALE
+# Language configuration.
+# Set ENABLE_ENGLISH=true to allow English prompts and error messages.
+# When false (default), the backend always uses Arabic regardless of PROMPT_LOCALE.
+ENABLE_ENGLISH = os.getenv("ENABLE_ENGLISH", "false").lower() == "true"
+# PROMPT_LOCALE selects the language when ENABLE_ENGLISH=true. Supported: "ar", "en".
+# When ENABLE_ENGLISH=false, this is ignored and Arabic is always used.
+PROMPT_LOCALE = os.getenv("PROMPT_LOCALE", "ar").lower()
+
+SUPPORTED_LOCALES = {"ar", "en"}
+
+def _effective_locale() -> str:
+    """Return the locale to use, respecting the ENABLE_ENGLISH flag."""
+    if not ENABLE_ENGLISH:
+        return "ar"
+    return PROMPT_LOCALE if PROMPT_LOCALE in SUPPORTED_LOCALES else "ar"
+
+# Load prompts for the effective locale at startup.
+_effective = _effective_locale()
+PROMPTS_DIR = Path(__file__).parent / "prompts" / _effective
 
 DESCRIBE_IMAGE_PROMPT = (PROMPTS_DIR / "describe_image.txt").read_text(encoding="utf-8").strip()
 READ_CONTENTS_PROMPT = (PROMPTS_DIR / "read_contents.txt").read_text(encoding="utf-8").strip()
 ASK_QUESTION_PROMPT = (PROMPTS_DIR / "ask_question.txt").read_text(encoding="utf-8").strip()
 TRANSLATE_TEXT_PROMPT = (PROMPTS_DIR / "translate_text.txt").read_text(encoding="utf-8").strip()
-DESCRIBE_IMAGE_QUESTION = "صف هذه الصورة لمستخدم كفيف أو ضعيف البصر."
-READ_CONTENTS_QUESTION = "اقرأ النص الموجود في الصورة."
 
-# Returned as the 502 detail when no usable reply comes back from the model service.
-MODEL_TIMEOUT_DETAIL = "انتهت مهلة انتظار رد خدمة الذكاء الاصطناعي. حاول مرة أخرى."
-MODEL_UNREACHABLE_DETAIL = "تعذر الاتصال بخدمة الذكاء الاصطناعي. حاول مرة أخرى."
-MODEL_INVALID_REPLY_DETAIL = "أرجعت خدمة الذكاء الاصطناعي ردا غير صالح."
-MODEL_EMPTY_REPLY_DETAIL = "لم يرجع النموذج أي نص."
+# Locale-specific fixed questions and error messages.
+if _effective == "en":
+    DESCRIBE_IMAGE_QUESTION = "Describe this image for a blind or low-vision user."
+    READ_CONTENTS_QUESTION = "Read the text in this image."
+    MODEL_TIMEOUT_DETAIL = "The AI service timed out. Please try again."
+    MODEL_UNREACHABLE_DETAIL = "Could not reach the AI service. Please try again."
+    MODEL_INVALID_REPLY_DETAIL = "The AI service returned an invalid response."
+    MODEL_EMPTY_REPLY_DETAIL = "The model returned no text."
+else:
+    DESCRIBE_IMAGE_QUESTION = "صف هذه الصورة لمستخدم كفيف أو ضعيف البصر."
+    READ_CONTENTS_QUESTION = "اقرأ النص الموجود في الصورة."
+    MODEL_TIMEOUT_DETAIL = "انتهت مهلة انتظار رد خدمة الذكاء الاصطناعي. حاول مرة أخرى."
+    MODEL_UNREACHABLE_DETAIL = "تعذر الاتصال بخدمة الذكاء الاصطناعي. حاول مرة أخرى."
+    MODEL_INVALID_REPLY_DETAIL = "أرجعت خدمة الذكاء الاصطناعي ردا غير صالح."
+    MODEL_EMPTY_REPLY_DETAIL = "لم يرجع النموذج أي نص."
 
 logger = logging.getLogger("be_my_lens")
 

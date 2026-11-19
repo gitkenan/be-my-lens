@@ -52,3 +52,14 @@ Pull requests should include a short summary, test results, linked issue if appl
 ## Security & Configuration Tips
 
 Never commit `server/.env`, `local.properties`, or real API keys. Start from `server/.env.example` and set `OPENAI_API_KEY` locally or in Render environment variables. The backend stores sessions in memory and has permissive CORS for MVP development, so follow-up sessions can disappear after process restarts or host cold starts.
+
+### Language configuration
+
+The backend defaults to Arabic-only (`ENABLE_ENGLISH=false`). To run with English prompts and error messages:
+
+- Set `ENABLE_ENGLISH=true` and `PROMPT_LOCALE=en` in `server/.env` (or environment).
+- `PROMPT_LOCALE` is ignored unless `ENABLE_ENGLISH=true`; invalid locales fall back to Arabic.
+
+Android UI strings are localized under `app/src/main/res/values/` (Arabic) and `app/src/main/res/values-en/` (English). TTS voice filtering supports both languages via `TtsCatalog.voicesForLanguage`.
+
+Pull requests that add a language should update `prompts/README.md`, the locale-specific prompt files, Android `strings.xml`, `TtsCatalog`, `TtsSpeaker`, `TtsModels`, `TtsSettingsStore`, and `server/prompts/README.md`.

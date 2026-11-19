@@ -30,6 +30,8 @@ data class TtsVoiceOption(
 data class TtsSelection(
     val engineComponent: String? = null,
     val voiceId: String? = null,
+    /** Language code (ISO 639-1) for TTS, e.g. "ar", "en". Defaults to "ar". */
+    val language: String = "ar",
 )
 
 /** State the settings screen renders. */
@@ -42,4 +44,5 @@ data class TtsSettingsState(
     val engineComponent: String? = null,
     val voices: List<TtsVoiceOption> = emptyList(),
     val voiceId: String? = null,
+    val language: String = "ar",
 )

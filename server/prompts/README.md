@@ -1,29 +1,29 @@
 # Prompts
 
-Be My Lens serves Arabic-speaking users only. Arabic is the only language the app and
-backend support, and there is deliberately no setting to change it.
+Be My Lens serves Arabic-speaking users primarily. The backend defaults to Arabic but
+can be configured to use English via environment variables.
 
 | Directory | Status |
 | --- | --- |
-| `ar/` | **In use.** The backend always loads these (`PROMPT_LOCALE = "ar"` in `app.py`). |
-| `en/` | **Not used.** An English reference kept only to make adding a language easier later. It is never loaded, and nothing tests that it stays in step with `ar/`, so review it before reusing it. |
+| `ar/` | **In use by default.** Loaded when `ENABLE_ENGLISH=false` (default) or `PROMPT_LOCALE=ar`. |
+| `en/` | **Optional.** Loaded when `ENABLE_ENGLISH=true` and `PROMPT_LOCALE=en`. |
 
 Each directory holds the same four files, one per backend task: `describe_image.txt`,
 `read_contents.txt`, `ask_question.txt` and `translate_text.txt`.
 
-## Adding a language later
+## Configuration
 
-A prompt directory alone is not enough. Supporting another language means changing:
+Two environment variables control the language:
 
-1. **Backend language selection.** `app.py` hard-codes `PROMPT_LOCALE = "ar"`. Make it
-   configurable (or choose it per request), and fail fast on unknown values rather than
-   falling back silently.
-2. **Backend text outside the prompts.** The fixed questions (`DESCRIBE_IMAGE_QUESTION`,
-   `READ_CONTENTS_QUESTION`) and the error details returned to clients in `app.py` are
-   Arabic.
-3. **Translation target.** `translate_text.txt` translates into Arabic, in both
-   directories.
-4. **Android app.** UI strings exist only in `app/src/main/res/values/strings.xml`
-   (Arabic), and `TtsCatalog.arabicVoices` lists only Arabic text-to-speech voices.
-5. **Jieshuo plugins.** The labels and spoken messages in `dist/jieshuo-lua/` are Arabic.
-6. **Tests.** `server/tests/test_service_configuration.py` asserts Arabic-only behaviour.
+- `ENABLE_ENGLISH` (default: `false`) — When `false`, Arabic is always used regardless of `PROMPT_LOCALE`. When `true`, `PROMPT_LOCALE` is respected.
+- `PROMPT_LOCALE` (default: `ar`) — Selects the language when `ENABLE_ENGLISH=true`. Supported values: `ar`, `en`. Invalid values fall back to `ar`.
+
+## Language-dependent behavior
+
+1. **Prompts** — Loaded from `prompts/{locale}/` based on the effective locale.
+2. **Fixed questions** — `DESCRIBE_IMAGE_QUESTION` and `READ_CONTENTS_QUESTION` are locale-specific.
+3. **Error messages** — 502 error details (`MODEL_TIMEOUT_DETAIL`, etc.) are locale-specific.
+4. **Translation target** — `translate_text.txt` translates *into* the target language (Arabic for `ar`, English for `en`).
+5. **Android app** — UI strings exist in `app/src/main/res/values/strings.xml` (Arabic) and `app/src/main/res/values-en/strings.xml` (English). TTS voice filtering supports multiple languages.
+6. **Jieshuo plugins** — Labels and spoken messages in `dist/jieshuo-lua/` need localization per supported language.
+7. **Tests** — `server/tests/test_service_configuration.py` verifies locale behavior.

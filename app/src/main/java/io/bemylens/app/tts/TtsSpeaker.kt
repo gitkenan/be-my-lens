@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 /**
- * Process-wide wrapper around [TextToSpeech] that speaks with the engine and Arabic voice the
- * user picked in settings, so the main screen and the screen-reader entry point share one
- * engine. Must be created on the main thread; the platform connection is released when the
- * process ends.
+ * Process-wide wrapper around [TextToSpeech] that speaks with the engine and voice the
+ * user picked in settings, using the saved language (Arabic by default). The main screen
+ * and the screen-reader entry point share one engine. Must be created on the main thread;
+ * the platform connection is released when the process ends.
  */
 class TtsSpeaker private constructor(
     private val context: Context,
@@ -72,7 +72,10 @@ class TtsSpeaker private constructor(
         createEngine(target)
     }
 
-    /** Pass `null` to let the active engine pick its own Arabic voice. */
+    /**
+     * Pass `null` to let the active engine pick its own voice for the saved language.
+     * Changing the voice also changes nothing about the language.
+     */
     fun selectVoice(voiceId: String?) {
         val target = TtsCatalog.normalizeStoredValue(voiceId)
         if (target == selection.voiceId) return
@@ -143,11 +146,16 @@ class TtsSpeaker private constructor(
 
         ready = true
         activeEngineComponent = component
-        tts.setLanguage(ARABIC_LOCALE)
+        tts.setLanguage(localeForLanguage(selection.language))
         engineVoices = runCatching { tts.voices }.getOrNull().orEmpty().toList()
         applyStoredVoice()
         publishState()
         speakPendingText()
+    }
+
+    /** Locale for the saved language code, falling back to Arabic for unsupported codes. */
+    private fun localeForLanguage(language: String): Locale {
+        return Locale.forLanguageTag(language)
     }
 
     private fun applyStoredVoice() {
@@ -159,7 +167,7 @@ class TtsSpeaker private constructor(
 
     private fun voiceOptions(): List<TtsVoiceOption> {
         return runCatching {
-            TtsCatalog.arabicVoices(
+            TtsCatalog.voicesForLanguage(
                 engineVoices.map { voice ->
                     TtsVoiceOption(
                         voiceId = voiceIdOf(voice),
@@ -167,6 +175,7 @@ class TtsSpeaker private constructor(
                         languageTag = voice.locale.toLanguageTag(),
                     )
                 },
+                selection.language,
             )
         }.getOrDefault(emptyList())
     }
@@ -180,6 +189,7 @@ class TtsSpeaker private constructor(
             engineComponent = activeEngineComponent,
             voices = voices,
             voiceId = TtsCatalog.resolveVoiceId(voices, selection.voiceId),
+            language = selection.language,
         )
     }
 
@@ -201,7 +211,6 @@ class TtsSpeaker private constructor(
     companion object {
         private const val TAG = "BeMyLens"
         private const val UTTERANCE_ID = "be-my-lens"
-        private val ARABIC_LOCALE = Locale("ar")
 
         @Volatile
         private var instance: TtsSpeaker? = null
